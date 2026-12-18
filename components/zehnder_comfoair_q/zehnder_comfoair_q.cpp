@@ -13,6 +13,9 @@ namespace zehnder_comfoair_q
     {
         if (!co2_ready_ || parent_ == nullptr)
             return;
+        const auto settings_frame = installer_settings_.tick(millis());
+        if (settings_frame.id != 0)
+            send_can_message_(settings_frame.id, false, settings_frame.data);
         const auto events = co2_control_.tick(millis());
         // The CO2 accessory uses a separate node from the control interface.
         // Register twice at startup, then send only empty heartbeats.

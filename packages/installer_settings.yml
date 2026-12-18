@@ -1,0 +1,113 @@
+# Optional permanent commissioning settings. No writes on boot or polling.
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x1F000F41
+        can_id_mask: 0x1FF97FFF
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: id(comfoair)->installer_settings().receive(can_id, x);
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 20s
+        - lambda: id(comfoair)->installer_settings().refresh();
+
+interval:
+  - interval: 5min
+    then:
+      - lambda: id(comfoair)->installer_settings().refresh();
+
+button:
+  - platform: template
+    name: "Refresh Installer Settings"
+    entity_category: config
+    on_press:
+      - lambda: id(comfoair)->installer_settings().refresh();
+
+text_sensor:
+  - platform: template
+    name: "Installer Settings Status"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: return std::string(id(comfoair)->installer_settings().status());
+
+number:
+  - platform: template
+    name: "CO2 Setpoint"
+    entity_category: config
+    unit_of_measurement: "ppm"
+    min_value: 800
+    max_value: 1200
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().actual(zehnder_comfoair_q::InstallerSettings::CO2_TARGET);
+    set_action:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().change(zehnder_comfoair_q::InstallerSettings::CO2_TARGET, x))
+            ESP_LOGW("installer_settings", "Setting rejected or another request is in progress");
+
+  - platform: template
+    name: "Away Airflow"
+    entity_category: config
+    unit_of_measurement: "m³/h"
+    min_value: 1
+    max_value: 600
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().actual(zehnder_comfoair_q::InstallerSettings::AWAY);
+    set_action:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().change(zehnder_comfoair_q::InstallerSettings::AWAY, x))
+            ESP_LOGW("installer_settings", "Setting rejected or another request is in progress");
+
+  - platform: template
+    name: "Low Airflow"
+    entity_category: config
+    unit_of_measurement: "m³/h"
+    min_value: 1
+    max_value: 600
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().actual(zehnder_comfoair_q::InstallerSettings::LOW);
+    set_action:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().change(zehnder_comfoair_q::InstallerSettings::LOW, x))
+            ESP_LOGW("installer_settings", "Setting rejected or another request is in progress");
+
+  - platform: template
+    name: "Medium Airflow"
+    entity_category: config
+    unit_of_measurement: "m³/h"
+    min_value: 1
+    max_value: 600
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().actual(zehnder_comfoair_q::InstallerSettings::MEDIUM);
+    set_action:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().change(zehnder_comfoair_q::InstallerSettings::MEDIUM, x))
+            ESP_LOGW("installer_settings", "Setting rejected or another request is in progress");
+
+  - platform: template
+    name: "High Airflow"
+    entity_category: config
+    unit_of_measurement: "m³/h"
+    min_value: 1
+    max_value: 600
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().actual(zehnder_comfoair_q::InstallerSettings::HIGH);
+    set_action:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().change(zehnder_comfoair_q::InstallerSettings::HIGH, x))
+            ESP_LOGW("installer_settings", "Setting rejected or another request is in progress");
+

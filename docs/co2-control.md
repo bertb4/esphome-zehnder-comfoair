@@ -26,6 +26,7 @@ packages:
     files:
       - zehnder-comfoair-q-m5stack-atoms3.dashboard.yml
       - packages/co2.yml
+      - packages/installer_settings.yml # optional: permanent settings
 ```
 
 Choose the appropriate board file for your hardware. Enable **CO2 Control**
@@ -46,16 +47,52 @@ sensor state is not detected by the refresh timeout.
 
 The default intervals are 2 s heartbeat, 15 s concentration and 30 s
 feedback (two PDO requests). Registration only occurs when control starts.
-No RMI property writes are made by this feature; CO2 setpoint configuration
-and installer airflow presets are separate follow-up work.
+The CO2 measurement path never writes RMI properties.
+
+## Home Assistant blueprint
+
+Import [the generic blueprint](https://github.com/bertb4/esphome-zehnder-comfoair/blob/feature/co2-control/blueprints/automation/co2_control.yaml).
+Select all CO2 sensors and enter the ESPHome action ID from Developer Tools >
+Actions (the full name ends in `_co2_update`). The original automation
+remains compatible; use only one automation per ventilation unit.
+
+## Optional installer settings
+
+Include `packages/installer_settings.yml` to read and change the zone 1
+CO2 setpoint and the four commissioned airflow presets (Away, Low, Medium
+and High, in m³/h). The values displayed are read from the unit rather than
+restored guesses. On boot and every five minutes this package reads the five
+properties; the refresh button also performs reads only.
+
+Every explicit number change reads the current value (all four presets for
+an airflow change), checks ordering and the device-reported range, skips
+unchanged values, attempts a single write, then reads back to verify.
+There is no write cooldown, automatic retry, queue or periodic write.
+A request made while another request is active is rejected; try again once
+the operation finishes. Avoid frequent automations on these permanent
+settings. Sensor updates are separate and do not write permanent settings.
+
+CO2 target input is limited to 800–1200 ppm; airflow inputs to 1–600 m³/h
+and the actual unit-reported bounds. These are conservative software input
+limits, not recommendations for commissioning. Preserve the designed minimum
+ventilation and have a qualified installer review changes. This feature is
+experimental until verified on the actual unit. The RMI client uses node
+0x3D; do not use it alongside another client with that node ID.
+The public reverse-engineered [RMI protocol](https://github.com/michaelarnauts/aiocomfoconnect/blob/master/docs/PROTOCOL-RMI.md)
+documents the property interface; the [ComfoAir Q protocol reference](https://github.com/blade-running-man/zehnder-comfoair-q-firmware/blob/main/docs/reference/comfoair-pdo-rmi.md)
+describes the airflow properties and range request format.
 
 ## Tests
 
 ```sh
 g++ -std=c++17 -Wall -Wextra -pedantic tests/co2_control_test.cpp -o /tmp/co2_control_test
 /tmp/co2_control_test
+g++ -std=c++17 -Wall -Wextra -pedantic tests/installer_settings_test.cpp -o /tmp/installer_settings_test
+/tmp/installer_settings_test
 ```
 
 The standalone test covers the scheduler, fallback, partial sensor failure,
 restart and wraparound. It is not a full ESPHome build or
 physical CAN test.
+
+The firmware test configuration is `tests/firmware/co2_control.yml`. It includes both optional packages. Compile it before deploying.
