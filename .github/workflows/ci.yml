@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches:
+      - 'feature/**'
 
 jobs:
   tests:
@@ -31,6 +34,7 @@ jobs:
           - tests/firmware/modulated_fan_speed.yml
           - tests/firmware/airflow_constraints.yml
           - tests/firmware/filter_lifetime.yml
+          - tests/firmware/co2_control.yml
           - tests/firmware/temperature_profile_mode.yml
     steps:
       - uses: actions/checkout@v7.0.1
