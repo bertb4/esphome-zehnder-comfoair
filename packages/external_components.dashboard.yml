@@ -1,8 +1,8 @@
-# Device Builder builds fetch the components from git at the ref selected by
-# the device configuration (${zehnder_comfoair_ref}: a branch, tag, or commit SHA).
+# Device Builder builds fetch the components from the same repository and ref
+# selected by the device configuration.
 - components: [ zehnder_comfoair_q ]
   source:
     type: git
-    url: https://github.com/yoziru/esphome-zehnder-comfoair.git
+    url: ${zehnder_comfoair_repository}
     ref: ${zehnder_comfoair_ref}
     path: components

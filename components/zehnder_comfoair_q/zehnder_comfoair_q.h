@@ -2,6 +2,7 @@
 
 #include <esphome.h>
 #include "airflow_constraints.h"
+#include "co2_control.h"
 #include <cmath>
 
 using namespace esphome; // needed for ESP_LOGx to work
@@ -51,6 +52,13 @@ namespace zehnder_comfoair_q
     public:
         void setup() override;
         void update() override;
+        void loop() override;
+
+        Co2Control &co2_control() { return co2_control_; }
+        void receive_co2(float ppm, int valid_sensors, int total_sensors)
+        {
+            co2_control_.receive(ppm, valid_sensors, total_sensors, millis());
+        }
 
         void set_parent(Canbus *parent) { parent_ = parent; }
         void set_request_ids(const std::vector<uint16_t> &request_ids) { request_ids_ = request_ids; }
@@ -199,6 +207,8 @@ namespace zehnder_comfoair_q
 
     protected:
         Canbus *parent_ = nullptr;
+        Co2Control co2_control_;
+        bool co2_ready_ = false;
 
         std::vector<uint16_t> request_ids_{};
         uint32_t request_delay_;
