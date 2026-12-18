@@ -1,6 +1,6 @@
 # CO2 demand control
 
-Optional support for forwarding a Home Assistant CO2 concentration to the
+Support for forwarding a Home Assistant CO2 concentration to the
 ComfoAir Q as a digital ComfoNet CO2 accessory. The unit runs its own
 proportional ventilation controller.
 
@@ -20,14 +20,12 @@ substitutions:
   zehnder_comfoair_repository: https://github.com/bertb4/esphome-zehnder-comfoair.git
 
 packages:
-  comfoair:
-    url: ${zehnder_comfoair_repository}
-    ref: ${zehnder_comfoair_ref}
-    files:
-      - zehnder-comfoair-q-m5stack-atoms3.dashboard.yml
-      - packages/co2.yml
-      - packages/installer_settings.yml # optional: permanent settings
+  comfoair: github://bertb4/esphome-zehnder-comfoair/zehnder-comfoair-q-m5stack-atoms3.dashboard.yml@feature/co2-control
 ```
+
+The dashboard package already includes CO2 control and installer settings.
+Do not include either package separately in Device Builder configurations.
+For local CLI builds, the packages can still be included explicitly.
 
 Choose the appropriate board file for your hardware. Enable **CO2 Control**
 explicitly after installation. Turning it off can cause a peripheral connection
@@ -56,9 +54,9 @@ Select all CO2 sensors and enter the ESPHome action ID from Developer Tools >
 Actions (the full name ends in `_co2_update`). The original automation
 remains compatible; use only one automation per ventilation unit.
 
-## Optional installer settings
+## Installer settings
 
-Include `packages/installer_settings.yml` to read and change the zone 1
+The dashboard package exposes controls to read and change the zone 1
 CO2 setpoint and the four commissioned airflow presets (Away, Low, Medium
 and High, in m³/h). The values displayed are read from the unit rather than
 restored guesses. On boot and every five minutes this package reads the five

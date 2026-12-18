@@ -1,7 +1,8 @@
 # Mirrors the configuration materialized by ESPHome Device Builder for an adopted device.
 substitutions:
   # Exercise an immutable ref used for both the remote package and components.
-  zehnder_comfoair_ref: ce62828bf21bcaec3a530e97740fa322cc085526
+  zehnder_comfoair_ref: bd5b4639e1d39a0ac9c4e6729e0e210a7536c843
+  zehnder_comfoair_repository: https://github.com/bertb4/esphome-zehnder-comfoair.git
   name: zehnder-comfoair-test
   friendly_name: Zehnder ComfoAir Test
   ota_password: !secret test_ota_password

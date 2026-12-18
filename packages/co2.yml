@@ -1,5 +1,5 @@
-# Optional CO2 demand control from Home Assistant.
-# Include this package explicitly; existing installations are unchanged.
+# CO2 demand control from Home Assistant, included by the dashboard package.
+# Control is disabled by default until enabled explicitly.
 api:
   actions:
     - action: co2_update
