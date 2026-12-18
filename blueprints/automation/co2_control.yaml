@@ -1,0 +1,53 @@
+blueprint:
+  name: Zehnder ComfoAir Q - CO2 Control
+  description: >-
+    Forward the highest valid CO2 concentration from one or more Home Assistant
+    sensors to the ComfoAir Q ESPHome CO2 Control API. Values must be in ppm.
+    If no selected sensor is available, the firmware sends 0 ppm to remove
+    demand while keeping the CO2 accessory connected.
+  domain: automation
+  input:
+    co2_sensors:
+      name: CO2 sensors
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+          multiple: true
+    co2_action:
+      name: ESPHome CO2 update action
+      description: >-
+        Enter the full action ID shown in Developer Tools > Actions,
+        for example esphome.zehnder_comfoair_q_co2_update.
+      selector:
+        text:
+
+variables:
+  selected_co2: !input co2_sensors
+  readings: >-
+    {% set ns = namespace(values=[]) %}
+    {% for entity in selected_co2 %}
+      {% set v = states(entity) | float(-1) %}
+      {% set unit = state_attr(entity, 'unit_of_measurement') | default('', true) | lower %}
+      {% if unit == 'ppm' and 250 <= v <= 10000 %}
+        {% set ns.values = ns.values + [v] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.values }}
+
+triggers:
+  - trigger: state
+    entity_id: !input co2_sensors
+  - trigger: time_pattern
+    seconds: "/30"
+  - trigger: homeassistant
+    event: start
+
+actions:
+  - action: !input co2_action
+    data:
+      ppm: "{{ readings | max if readings | count > 0 else -1 }}"
+      valid_sensors: "{{ readings | count }}"
+      total_sensors: "{{ selected_co2 | count }}"
+
+mode: restart
