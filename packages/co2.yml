@@ -22,34 +22,7 @@ switch:
     turn_off_action:
       - lambda: id(comfoair)->co2_control().set_enabled(false);
 
-select:
-  - platform: template
-    name: "CO2 Source"
-    id: co2_source_select
-    options:
-      - "Home Assistant"
-      - "Manual"
-    initial_option: "Home Assistant"
-    optimistic: true
-    restore_value: false
-    set_action:
-      - lambda: id(comfoair)->co2_control().set_automatic(x == "Home Assistant");
-
 number:
-  - platform: template
-    name: "CO2 Manual Concentration"
-    id: co2_manual_concentration
-    unit_of_measurement: ppm
-    min_value: 400
-    max_value: 1800
-    step: 25
-    initial_value: 1050
-    optimistic: true
-    restore_value: false
-    mode: box
-    on_value:
-      - lambda: id(comfoair)->co2_control().set_manual_ppm(x);
-
   - platform: template
     name: "CO2 Update Interval"
     id: co2_update_interval

@@ -30,14 +30,6 @@ namespace zehnder_comfoair_q
         }
 
         bool enabled() const { return enabled_; }
-        void set_automatic(bool automatic) { automatic_ = automatic; }
-
-        void set_manual_ppm(float ppm)
-        {
-            if (std::isfinite(ppm) && ppm >= 400 && ppm <= 1800)
-                manual_ppm_ = uint16_t(std::lround(ppm));
-        }
-
         void set_send_interval(float seconds)
         {
             if (std::isfinite(seconds) && seconds >= 2 && seconds <= 30)
@@ -73,8 +65,6 @@ namespace zehnder_comfoair_q
                 return "Off";
             if (!running_ || registration_left_ != 0)
                 return "Connecting";
-            if (!automatic_)
-                return "Manual";
             if (!has_input_)
                 return "No sensor data";
             return partial_ ? "Some sensors unavailable" : "Home Assistant";
@@ -117,7 +107,7 @@ namespace zehnder_comfoair_q
                 last_send_ = now;
                 events.concentration = true;
                 // Zero is a synthetic no-demand fallback, not measured CO2.
-                events.ppm = automatic_ ? (has_input_ ? uint16_t(std::lround(input_)) : 0) : manual_ppm_;
+                events.ppm = has_input_ ? uint16_t(std::lround(input_)) : 0;
                 output_ = events.ppm;
             }
             if (uint32_t(now - last_feedback_) >= feedback_interval_)
@@ -131,11 +121,9 @@ namespace zehnder_comfoair_q
     private:
         bool enabled_ = false;
         bool running_ = false;
-        bool automatic_ = true;
         bool has_input_ = false;
         bool partial_ = false;
         uint8_t registration_left_ = 0;
-        uint16_t manual_ppm_ = 1050;
         float input_ = NAN;
         float output_ = NAN;
         uint32_t last_input_ = 0;

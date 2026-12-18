@@ -57,5 +57,5 @@ g++ -std=c++17 -Wall -Wextra -pedantic tests/co2_control_test.cpp -o /tmp/co2_co
 ```
 
 The standalone test covers the scheduler, fallback, partial sensor failure,
-manual source, restart and wraparound. It is not a full ESPHome build or
+restart and wraparound. It is not a full ESPHome build or
 physical CAN test.

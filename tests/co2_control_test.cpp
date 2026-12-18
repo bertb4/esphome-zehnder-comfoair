@@ -33,14 +33,11 @@ int main()
     // Expiration must not revive data after the clock wraps.
     event = control.tick(154000);
     assert(event.concentration && event.ppm == 0 && std::isnan(control.input()));
-    control.set_automatic(false);
-    control.set_manual_ppm(1200);
     event = control.tick(169000);
-    assert(event.concentration && event.ppm == 1200);
+    assert(event.concentration && event.ppm == 0);
     control.set_enabled(false);
     event = control.tick(170000);
     assert(!event.heartbeat && !event.concentration && std::isnan(control.output()));
-    control.set_automatic(true);
     control.set_enabled(true);
     event = control.tick(0xfffffff0);
     assert(event.registration);
