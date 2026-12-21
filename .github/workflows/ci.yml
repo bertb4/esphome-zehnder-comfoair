@@ -69,7 +69,7 @@ jobs:
         run: .venv/bin/esphome config tests/dashboard_config.yml
 
   release:
-    name: Publish fork pre-release
+    name: Publish fork release
     needs: [tests, ci, dashboard-config]
     if: github.event_name == 'push' && github.repository == 'bertb4/esphome-zehnder-comfoair' && github.ref == 'refs/heads/feature/co2-control'
     runs-on: ubuntu-latest
@@ -86,8 +86,8 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^    version: "\([^"]*\)"$/\1/p' packages/project.yml)
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
-            echo "No beta version configured; skipping."
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "No regular release version configured; skipping."
             exit 0
           fi
           tag="v$version"
@@ -107,4 +107,4 @@ jobs:
             fi
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Zehnder ComfoAir Q $version" --notes-file "$notes" --prerelease
+            --title "Zehnder ComfoAir Q $version" --notes-file "$notes" --latest
