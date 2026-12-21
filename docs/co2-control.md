@@ -40,8 +40,9 @@ When one sensor is unavailable, the highest remaining valid reading is used.
 When all input is unavailable or no refresh has arrived for 120 seconds, the
 accessory sends a synthetic 0 ppm value while staying connected. This is
 intended to remove CO2 demand, not switch ventilation off; confirm actual base
-ventilation and fault behaviour on your unit. A stale but numerically valid HA
-sensor state is not detected by the refresh timeout.
+ventilation and fault behaviour on your unit. The generic blueprint checks the age of each individual source sensor to
+exclude stale numeric readings; custom automations must implement the same
+check themselves.
 
 The default intervals are 2 s heartbeat, 15 s concentration and 30 s
 feedback (two PDO requests). Registration occurs when control starts or the unit recovers from a detected interruption.
@@ -57,9 +58,16 @@ The CO2 measurement path never writes RMI properties.
 ## Home Assistant blueprint
 
 Import [the generic blueprint](https://github.com/bertb4/esphome-zehnder-comfoair/blob/feature/co2-control/blueprints/automation/co2_control.yaml).
-Select all CO2 sensors and enter the ESPHome action ID from Developer Tools >
+Select all CO2 sensors, choose the maximum sensor age (10 minutes by default,
+1–120 minutes configurable), and enter the ESPHome action ID from Developer Tools >
 Actions (the full name ends in `_co2_update`). The original automation
-remains compatible; use only one automation per ventilation unit.
+remains compatible; use only one automation per ventilation unit. Import or
+update the blueprint in Home Assistant to enable the stale-sensor check.
+It checks Home Assistant's last_reported timestamp (last_updated if unavailable),
+so repeated identical measurements are accepted when HA receives a new report.
+The periodic 30-second trigger also checks age when nothing changes.
+This cannot identify an integration which keeps re-reporting a cached value;
+select actual CO2 sensor entities and choose an age exceeding their normal report interval.
 
 ## Installer settings
 

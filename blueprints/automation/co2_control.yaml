@@ -3,7 +3,7 @@ blueprint:
   description: >-
     Forward the highest valid CO2 concentration from one or more Home Assistant
     sensors to the ComfoAir Q ESPHome CO2 Control API. Values must be in ppm.
-    If no selected sensor is available, the firmware sends 0 ppm to remove
+    Stale sensor readings are excluded. If no selected sensor is valid, the firmware sends 0 ppm to remove
     demand while keeping the CO2 accessory connected.
   domain: automation
   input:
@@ -14,6 +14,19 @@ blueprint:
           filter:
             - domain: sensor
           multiple: true
+    max_sensor_age:
+      name: Maximum sensor age
+      description: >-
+        Ignore readings not reported to Home Assistant within this time.
+        Choose a value longer than the slowest sensor's normal report interval.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 120
+          step: 1
+          unit_of_measurement: min
+          mode: box
     co2_action:
       name: ESPHome CO2 update action
       description: >-
@@ -24,13 +37,20 @@ blueprint:
 
 variables:
   selected_co2: !input co2_sensors
+  max_age_minutes: !input max_sensor_age
   readings: >-
     {% set ns = namespace(values=[]) %}
+    {% set current_time = as_timestamp(now()) %}
     {% for entity in selected_co2 %}
-      {% set v = states(entity) | float(-1) %}
-      {% set unit = state_attr(entity, 'unit_of_measurement') | default('', true) | lower %}
-      {% if unit == 'ppm' and 250 <= v <= 10000 %}
-        {% set ns.values = ns.values + [v] %}
+      {% set sensor = states[entity] %}
+      {% if sensor is defined and sensor is not none %}
+        {% set v = sensor.state | float(-1) %}
+        {% set unit = sensor.attributes.get('unit_of_measurement', '') | default('', true) | lower %}
+        {% set reported = as_timestamp(sensor.last_reported | default(sensor.last_updated, true), 0) %}
+        {% set age = current_time - reported %}
+        {% if unit == 'ppm' and 250 <= v <= 10000 and reported > 0 and 0 <= age < (max_age_minutes | float(10)) * 60 %}
+          {% set ns.values = ns.values + [v] %}
+        {% endif %}
       {% endif %}
     {% endfor %}
     {{ ns.values }}
