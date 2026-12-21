@@ -57,12 +57,40 @@ namespace zehnder_comfoair_q
             last_input_ = now;
         }
 
+        // Q350 sends a heartbeat approximately every two seconds. Four missed
+        // heartbeats are sufficient to regard the unit as temporarily absent.
+        void receive_unit_heartbeat(uint32_t now)
+        {
+            if (!unit_online_ || uint32_t(now - last_unit_heartbeat_) >= UNIT_TIMEOUT_MS)
+                reset_registration();
+            unit_online_ = true;
+            last_unit_heartbeat_ = now;
+        }
+
+        // PDO 16 reports device state. If initialization was observed, the
+        // transition out of it is also a restart signal (even with no long
+        // heartbeat gap). Repeated normal state packets never re-register.
+        void receive_unit_state(uint8_t state)
+        {
+            if (state == 0)
+                unit_initializing_ = true;
+            else if (unit_initializing_)
+            {
+                unit_initializing_ = false;
+                reset_registration();
+            }
+        }
+
+        bool unit_online() const { return unit_online_; }
+
         float input() const { return has_input_ ? input_ : NAN; }
         float output() const { return output_; }
         const char *status() const
         {
             if (!enabled_)
                 return "Off";
+            if (!unit_online_)
+                return "Waiting for unit";
             if (!running_ || registration_left_ != 0)
                 return "Connecting";
             if (!has_input_)
@@ -79,7 +107,12 @@ namespace zehnder_comfoair_q
                 has_input_ = false;
                 input_ = NAN;
             }
-            if (!enabled_)
+            if (unit_online_ && uint32_t(now - last_unit_heartbeat_) >= UNIT_TIMEOUT_MS)
+            {
+                unit_online_ = false;
+                reset_registration();
+            }
+            if (!enabled_ || !unit_online_)
                 return events;
             if (!running_)
             {
@@ -119,6 +152,18 @@ namespace zehnder_comfoair_q
         }
 
     private:
+        static constexpr uint32_t UNIT_TIMEOUT_MS = 8000;
+
+        void reset_registration()
+        {
+            running_ = false;
+            registration_left_ = 0;
+            output_ = NAN;
+        }
+
+        bool unit_online_ = false;
+        bool unit_initializing_ = false;
+        uint32_t last_unit_heartbeat_ = 0;
         bool enabled_ = false;
         bool running_ = false;
         bool has_input_ = false;

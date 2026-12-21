@@ -30,7 +30,7 @@ namespace zehnder_comfoair_q
             request_pdo(1281);
             set_timeout(200, [this]()
                         {
-                            if (co2_control_.enabled())
+                            if (co2_control_.enabled() && co2_control_.unit_online())
                                 request_pdo(226);
                         });
         }

@@ -118,6 +118,22 @@ text_sensor:
 canbus:
   - id: !extend comfoair_canbus
     on_frame:
+      # Listen to the Q350 itself, not another accessory's heartbeat.
+      - can_id: 0x10000001
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.empty() || x.size() == 4)
+                id(comfoair)->co2_control().receive_unit_heartbeat(millis());
+      # PDO 16: device state (0 = initialization).
+      - can_id: 0x00040041
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size() == 1)
+                id(comfoair)->co2_control().receive_unit_state(x[0]);
       - can_id: 0x01404041
         use_extended_id: true
         remote_transmission_request: false

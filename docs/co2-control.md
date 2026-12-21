@@ -44,7 +44,14 @@ ventilation and fault behaviour on your unit. A stale but numerically valid HA
 sensor state is not detected by the refresh timeout.
 
 The default intervals are 2 s heartbeat, 15 s concentration and 30 s
-feedback (two PDO requests). Registration only occurs when control starts.
+feedback (two PDO requests). Registration occurs when control starts or the unit recovers from a detected interruption.
+The CO2 client waits for the Q350 heartbeat (node 0x01). If no heartbeat is
+received for eight seconds, CO2 transmissions are suspended. When the
+heartbeat returns, the client registers twice and sends the newest valid
+CO2 reading (or 0 ppm). An observed device-state transition out of
+initialization (PDO 16) also restarts registration. Normal heartbeats and
+repeated normal device-state reports do not trigger registration. This is
+protocol-level recovery; physical bus-off recovery is not guaranteed.
 The CO2 measurement path never writes RMI properties.
 
 ## Home Assistant blueprint
@@ -90,7 +97,7 @@ g++ -std=c++17 -Wall -Wextra -pedantic tests/installer_settings_test.cpp -o /tmp
 ```
 
 The standalone test covers the scheduler, fallback, partial sensor failure,
-restart and wraparound. It is not a full ESPHome build or
+restart, heartbeat outage recovery, initialization transitions and wraparound. It is not a full ESPHome build or
 physical CAN test.
 
 The firmware test configuration is `tests/firmware/co2_control.yml`. It includes both optional packages. Compile it before deploying.
