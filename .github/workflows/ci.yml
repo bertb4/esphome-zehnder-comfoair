@@ -67,3 +67,44 @@ jobs:
           .venv/bin/pip install -r requirements.txt
       - name: Validate dashboard config
         run: .venv/bin/esphome config tests/dashboard_config.yml
+
+  release:
+    name: Publish fork pre-release
+    needs: [tests, ci, dashboard-config]
+    if: github.event_name == 'push' && github.repository == 'bertb4/esphome-zehnder-comfoair' && github.ref == 'refs/heads/feature/co2-control'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish version with release notes after successful CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^    version: "\([^"]*\)"$/\1/p' packages/project.yml)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            echo "No beta version configured; skipping."
+            exit 0
+          fi
+          tag="v$version"
+          notes="releases/$version.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "No release notes for $version; skipping."
+            exit 0
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it unchanged."
+            exit 0
+          fi
+          if tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "Existing tag $tag points to a different object; refusing to publish."
+              exit 1
+            fi
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Zehnder ComfoAir Q $version" --notes-file "$notes" --prerelease
