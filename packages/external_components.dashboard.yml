@@ -1,6 +1,7 @@
 # Device Builder builds fetch the components from the same repository and ref
 # selected by the device configuration.
 - components: [ zehnder_comfoair_q ]
+  refresh: ${zehnder_comfoair_refresh}
   source:
     type: git
     url: ${zehnder_comfoair_repository}

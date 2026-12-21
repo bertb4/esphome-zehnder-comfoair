@@ -4,6 +4,8 @@ substitutions:
   # Set by the Device Builder configuration to a branch, tag, or commit SHA.
   zehnder_comfoair_ref: main
   zehnder_comfoair_repository: https://github.com/yoziru/esphome-zehnder-comfoair.git
+  # Set to 0s for development builds that always check the selected ref.
+  zehnder_comfoair_refresh: 1d
   filter_time: 5s
   filter_send_every: "1"
   filter_window_size: "3"
