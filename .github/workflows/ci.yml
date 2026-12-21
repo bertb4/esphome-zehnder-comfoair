@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches:
+      - 'feature/**'
 
 jobs:
   tests:
@@ -12,6 +15,8 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Run tests
         run: make test
+      - name: Test Home Assistant CO2 blueprint
+        run: uv run --with jinja2==3.1.6 --with pyyaml==6.0.3 python tests/test_co2_blueprint.py
       - name: Run host tests with ASan and UBSan
         run: ESPHOME_TEST_SANITIZE=1 make test
       - name: Check iterator bounds
@@ -31,6 +36,7 @@ jobs:
           - tests/firmware/modulated_fan_speed.yml
           - tests/firmware/airflow_constraints.yml
           - tests/firmware/filter_lifetime.yml
+          - tests/firmware/co2_control.yml
           - tests/firmware/temperature_profile_mode.yml
     steps:
       - uses: actions/checkout@v7.0.1
@@ -61,3 +67,44 @@ jobs:
           .venv/bin/pip install -r requirements.txt
       - name: Validate dashboard config
         run: .venv/bin/esphome config tests/dashboard_config.yml
+
+  release:
+    name: Publish fork release
+    needs: [tests, ci, dashboard-config]
+    if: github.event_name == 'push' && github.repository == 'bertb4/esphome-zehnder-comfoair' && github.ref == 'refs/heads/feature/co2-control'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish version with release notes after successful CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^    version: "\([^"]*\)"$/\1/p' packages/project.yml)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "No regular release version configured; skipping."
+            exit 0
+          fi
+          tag="v$version"
+          notes="releases/$version.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "No release notes for $version; skipping."
+            exit 0
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it unchanged."
+            exit 0
+          fi
+          if tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "Existing tag $tag points to a different object; refusing to publish."
+              exit 1
+            fi
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Zehnder ComfoAir Q $version" --notes-file "$notes" --latest

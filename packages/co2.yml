@@ -1,0 +1,150 @@
+# CO2 demand control from Home Assistant, included by the dashboard package.
+# Control is disabled by default until enabled explicitly.
+api:
+  actions:
+    - action: co2_update
+      variables:
+        ppm: float
+        valid_sensors: int
+        total_sensors: int
+      then:
+        - lambda: id(comfoair)->receive_co2(ppm, valid_sensors, total_sensors);
+
+switch:
+  - platform: template
+    name: "CO2 Control"
+    id: co2_control_enabled
+    icon: mdi:molecule-co2
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - lambda: id(comfoair)->co2_control().set_enabled(true);
+    turn_off_action:
+      - lambda: id(comfoair)->co2_control().set_enabled(false);
+
+number:
+  - platform: template
+    name: "CO2 Update Interval"
+    id: co2_update_interval
+    entity_category: config
+    unit_of_measurement: s
+    min_value: 2
+    max_value: 30
+    step: 1
+    initial_value: 15
+    optimistic: true
+    restore_value: true
+    mode: box
+    on_value:
+      - lambda: id(comfoair)->co2_control().set_send_interval(x);
+
+  - platform: template
+    name: "CO2 Heartbeat Interval"
+    id: co2_heartbeat_interval
+    entity_category: config
+    unit_of_measurement: s
+    min_value: 1
+    max_value: 2
+    step: 1
+    initial_value: 2
+    optimistic: true
+    restore_value: true
+    mode: box
+    on_value:
+      - lambda: id(comfoair)->co2_control().set_heartbeat_interval(x);
+
+  - platform: template
+    name: "CO2 Feedback Interval"
+    id: co2_feedback_interval
+    entity_category: config
+    unit_of_measurement: s
+    min_value: 10
+    max_value: 60
+    step: 5
+    initial_value: 30
+    optimistic: true
+    restore_value: true
+    mode: box
+    on_value:
+      - lambda: id(comfoair)->co2_control().set_feedback_interval(x);
+
+sensor:
+  - platform: template
+    name: "CO2 Concentration"
+    id: co2_concentration
+    device_class: carbon_dioxide
+    state_class: measurement
+    unit_of_measurement: ppm
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(comfoair)->co2_control().input();
+
+  - platform: template
+    name: "CO2 Sensor Output"
+    id: co2_sensor_output
+    entity_category: diagnostic
+    unit_of_measurement: ppm
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(comfoair)->co2_control().output();
+
+  - platform: template
+    name: "CO2 Zone 1"
+    id: co2_zone_1
+    device_class: carbon_dioxide
+    unit_of_measurement: ppm
+    accuracy_decimals: 0
+    update_interval: never
+    filters:
+      - timeout: 90s
+
+  - platform: template
+    name: "Ventilation Demand"
+    id: ventilation_demand
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+    filters:
+      - timeout: 90s
+
+text_sensor:
+  - platform: template
+    name: "CO2 Status"
+    id: co2_status
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return std::string(id(comfoair)->co2_control().status());
+
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      # Listen to the Q350 itself, not another accessory's heartbeat.
+      - can_id: 0x10000001
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.empty() || x.size() == 4)
+                id(comfoair)->co2_control().receive_unit_heartbeat(millis());
+      # PDO 16: device state (0 = initialization).
+      - can_id: 0x00040041
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size() == 1)
+                id(comfoair)->co2_control().receive_unit_state(x[0]);
+      - can_id: 0x01404041
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size() == 2)
+                id(co2_zone_1)->publish_state(uint16_t(x[0]) | (uint16_t(x[1]) << 8));
+      - can_id: 0x00388041
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size() == 2)
+                id(ventilation_demand)->publish_state(uint16_t(x[0]) | (uint16_t(x[1]) << 8));

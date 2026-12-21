@@ -6,7 +6,34 @@ namespace zehnder_comfoair_q
     {
         // do a first request of all PDOs some time after starting (helpful for long intervals)
         this->set_timeout(1000 * 10, [this]()
-                          { this->update(); });
+                          { this->co2_ready_ = true; this->update(); });
+    }
+
+    void ZehnderComfoAirQ::loop()
+    {
+        if (!co2_ready_ || parent_ == nullptr)
+            return;
+        const auto settings_frame = installer_settings_.tick(millis());
+        if (settings_frame.id != 0)
+            send_can_message_(settings_frame.id, false, settings_frame.data);
+        const auto events = co2_control_.tick(millis());
+        // The CO2 accessory uses a separate node from the control interface.
+        // Register twice at startup, then send only empty heartbeats.
+        if (events.registration)
+            send_can_message_(0x1000003c, false, {0x0a, 0x01, 0x00, 0x00});
+        else if (events.heartbeat)
+            send_can_message_(0x1000003c, false);
+        if (events.concentration)
+            send_can_message_(0x0100007c, false, {uint8_t(events.ppm), uint8_t(events.ppm >> 8)});
+        if (events.feedback)
+        {
+            request_pdo(1281);
+            set_timeout(200, [this]()
+                        {
+                            if (co2_control_.enabled() && co2_control_.unit_online())
+                                request_pdo(226);
+                        });
+        }
     }
 
     void ZehnderComfoAirQ::update()

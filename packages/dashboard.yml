@@ -1,8 +1,11 @@
-# This package deliberately excludes esphome identity, API, and Wi-Fi credentials.
+# Device identity, API encryption and Wi-Fi credentials are supplied locally.
 # ESPHome Device Builder owns those settings in each device's local configuration.
 substitutions:
   # Set by the Device Builder configuration to a branch, tag, or commit SHA.
   zehnder_comfoair_ref: main
+  zehnder_comfoair_repository: https://github.com/yoziru/esphome-zehnder-comfoair.git
+  # Set to 0s for development builds that always check the selected ref.
+  zehnder_comfoair_refresh: 1d
   filter_time: 5s
   filter_send_every: "1"
   filter_window_size: "3"
@@ -15,6 +18,9 @@ packages:
   climate: !include climate.yml
   comfoair: !include zehnder_comfoair_q.yml
   common: !include common.yml
+  co2: !include co2.yml
+  installer_settings: !include installer_settings.yml
+  errors: !include errors.yml
   fan: !include fan.yml
   project: !include project.yml
   select: !include select.yml

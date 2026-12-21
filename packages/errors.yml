@@ -1,0 +1,64 @@
+# Read-only active diagnostics; requests share the existing RMI client.
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 25s
+        - lambda: id(comfoair)->installer_settings().refresh_errors();
+
+interval:
+  - interval: 60s
+    then:
+      - lambda: id(comfoair)->installer_settings().refresh_errors();
+  - interval: 5s
+    then:
+      - lambda: |-
+          const auto &errors = id(comfoair)->installer_settings().errors();
+          if (errors.known())
+            id(active_error)->publish_state(errors.count() > 0);
+          else if (id(active_error)->has_state())
+            id(active_error)->invalidate_state();
+
+button:
+  - platform: template
+    name: "Refresh Active Errors"
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          if (!id(comfoair)->installer_settings().refresh_errors())
+            ESP_LOGD("comfoair", "RMI client busy; error refresh skipped");
+
+binary_sensor:
+  - platform: template
+    name: "Error Active"
+    id: active_error
+    device_class: problem
+    entity_category: diagnostic
+
+sensor:
+  - platform: template
+    name: "Active Error Count"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      const auto &errors = id(comfoair)->installer_settings().errors();
+      return errors.known() ? float(errors.count()) : NAN;
+
+text_sensor:
+  - platform: template
+    name: "Active Error Codes"
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().errors().codes();
+  - platform: template
+    name: "Active Errors"
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().errors().messages();
+  - platform: template
+    name: "Active Error Flags"
+    entity_category: diagnostic
+    disabled_by_default: true
+    update_interval: 5s
+    lambda: return id(comfoair)->installer_settings().errors().raw();
