@@ -9,3 +9,4 @@ packages:
   board: !include ../../boards/m5stack-atoms3.yml
   co2: !include ../../packages/co2.yml
   installer_settings: !include ../../packages/installer_settings.yml
+  errors: !include ../../packages/errors.yml

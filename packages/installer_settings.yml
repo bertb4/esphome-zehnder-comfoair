@@ -1,14 +1,4 @@
 # Optional permanent commissioning settings. No writes on boot or polling.
-canbus:
-  - id: !extend comfoair_canbus
-    on_frame:
-      - can_id: 0x1F000F41
-        can_id_mask: 0x1FF97FFF
-        use_extended_id: true
-        remote_transmission_request: false
-        then:
-          - lambda: id(comfoair)->installer_settings().receive(can_id, x);
-
 esphome:
   on_boot:
     - priority: -100

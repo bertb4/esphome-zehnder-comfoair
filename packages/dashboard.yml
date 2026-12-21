@@ -18,6 +18,7 @@ packages:
   common: !include common.yml
   co2: !include co2.yml
   installer_settings: !include installer_settings.yml
+  errors: !include errors.yml
   fan: !include fan.yml
   project: !include project.yml
   select: !include select.yml

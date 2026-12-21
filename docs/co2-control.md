@@ -23,7 +23,7 @@ packages:
   comfoair: github://bertb4/esphome-zehnder-comfoair/zehnder-comfoair-q-m5stack-atoms3.dashboard.yml@feature/co2-control
 ```
 
-The dashboard package already includes CO2 control and installer settings.
+The dashboard package already includes CO2 control, installer settings and active error diagnostics.
 Do not include either package separately in Device Builder configurations.
 For local CLI builds, the packages can still be included explicitly.
 
@@ -95,6 +95,29 @@ The public reverse-engineered [RMI protocol](https://github.com/michaelarnauts/a
 documents the property interface; the [ComfoAir Q protocol reference](https://github.com/blade-running-man/zehnder-comfoair-q-firmware/blob/main/docs/reference/comfoair-pdo-rmi.md)
 describes the airflow properties and range request format.
 
+## Active errors
+
+The dashboard includes a read-only active diagnostic list. It sends
+`GETACTIVEERRORS (80 03 01)` once per minute, after reading the firmware
+version on the first successful query. The response is assembled from five
+CAN fragments into a 32-byte payload. The bitfield interpretation is inferred
+from the published ComfoConnect alarm protocol and must be confirmed on the
+physical unit with an actual active error. Unknown codes remain numeric.
+
+Home Assistant exposes Error Active, Active Error Count, Active Error Codes,
+Active Errors, Refresh Active Errors, and optional Active Error Flags (raw
+hexadecimal data, disabled by default). These report both warnings and faults,
+not only critical errors. If the read fails or expires, the states are unknown;
+a complete zero bitfield alone is interpreted as no active errors. Text states
+are shortened when necessary; count and raw flags are complete.
+
+The error reader shares the RMI client with installer properties so only one
+request is outstanding. A periodic poll during another operation is skipped.
+No error reset, configuration write or historical log read is performed.
+The version-specific error table and payload structure are described in the
+[public RMI reference](https://github.com/michaelarnauts/aiocomfoconnect/blob/master/docs/PROTOCOL-RMI.md)
+and [CAN protocol notes](https://github.com/blade-running-man/zehnder-comfoair-q-firmware/blob/main/docs/reference/comfoair-pdo-rmi.md).
+
 ## Tests
 
 ```sh
@@ -102,6 +125,8 @@ g++ -std=c++17 -Wall -Wextra -pedantic tests/co2_control_test.cpp -o /tmp/co2_co
 /tmp/co2_control_test
 g++ -std=c++17 -Wall -Wextra -pedantic tests/installer_settings_test.cpp -o /tmp/installer_settings_test
 /tmp/installer_settings_test
+g++ -std=c++17 -Wall -Wextra -pedantic tests/active_errors_test.cpp -o /tmp/active_errors_test
+/tmp/active_errors_test
 ```
 
 The standalone test covers the scheduler, fallback, partial sensor failure,

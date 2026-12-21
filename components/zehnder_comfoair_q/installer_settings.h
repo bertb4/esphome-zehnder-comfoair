@@ -1,5 +1,6 @@
 #pragma once
 
+#include "active_errors.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -33,6 +34,15 @@ namespace zehnder_comfoair_q
             return true;
         }
 
+        const ActiveErrors &errors() const { return errors_; }
+
+        bool refresh_errors()
+        {
+            if (busy()) return false;
+            phase_ = errors_.firmware_read() ? READ_ERRORS : ERROR_VERSION;
+            return true;
+        }
+
         bool change(Property property, float value)
         {
             if (busy()) return false;
@@ -53,6 +63,7 @@ namespace zehnder_comfoair_q
 
         Frame tick(uint32_t now)
         {
+            errors_.expire(now);
             if (waiting_)
             {
                 if (uint32_t(now - sent_at_) < 1500) return {};
@@ -68,14 +79,21 @@ namespace zehnder_comfoair_q
                 quiet_ = false;
             }
             if (phase_ == IDLE) return {};
-            const auto prop = (phase_ == RANGE || phase_ == WRITE || phase_ == VERIFY) ? target_ : current_;
-            const uint8_t unit = prop == CO2_TARGET ? 0x2b : 0x1e;
-            const uint8_t address = prop == CO2_TARGET ? 0x05 : uint8_t(prop + 2);
             const uint8_t seq = sequence_++ & 3;
             expected_id_ = 0x1f000f41 | (uint32_t(seq) << 17);
             waiting_ = true;
             sent_at_ = now;
             const uint32_t id = 0x1f01007d | (uint32_t(seq) << 17);
+            if (phase_ == ERROR_VERSION)
+                return {id, {0x01, 0x01, 0x01, 0x10, 0x06}};
+            if (phase_ == READ_ERRORS)
+            {
+                errors_.begin();
+                return {id, {0x80, 0x03, 0x01}};
+            }
+            const auto prop = (phase_ == RANGE || phase_ == WRITE || phase_ == VERIFY) ? target_ : current_;
+            const uint8_t unit = prop == CO2_TARGET ? 0x2b : 0x1e;
+            const uint8_t address = prop == CO2_TARGET ? 0x05 : uint8_t(prop + 2);
             if (phase_ == WRITE)
             {
                 status_ = "Writing";
@@ -86,8 +104,43 @@ namespace zehnder_comfoair_q
 
         void receive(uint32_t id, const std::vector<uint8_t> &data)
         {
-            if (!waiting_ || (id & ~0x8000UL) != expected_id_) return;
+            if (!waiting_) return;
+            if (phase_ == READ_ERRORS)
+            {
+                // In this operation only the matching sequence and client
+                // address may return a fragmented RMI payload.
+                if ((id & ~0xc000UL) != expected_id_) return;
+                if ((id & 0xc000UL) != 0x4000UL)
+                {
+                    waiting_ = false;
+                    errors_.invalidate();
+                    phase_ = IDLE;
+                    return;
+                }
+                const auto result = errors_.append(data, sent_at_);
+                if (result != ActiveErrors::INCOMPLETE)
+                {
+                    waiting_ = false;
+                    if (result == ActiveErrors::INVALID) errors_.invalidate();
+                    phase_ = IDLE;
+                }
+                return;
+            }
+            if ((id & ~0x8000UL) != expected_id_) return;
             waiting_ = false;
+            if (phase_ == ERROR_VERSION)
+            {
+                if (!(id & 0x8000) && data.size() == 4)
+                {
+                    uint32_t version = 0;
+                    for (size_t i = 0; i < 4; ++i)
+                        version |= uint32_t(data[i]) << (8 * i);
+                    errors_.set_firmware(version);
+                }
+                // Even when the version could not be read, raw IDs remain useful.
+                phase_ = READ_ERRORS;
+                return;
+            }
             if (phase_ == WRITE)
             {
                 // A missing or error ACK still requires readback; never resend.
@@ -128,7 +181,8 @@ namespace zehnder_comfoair_q
         }
 
     private:
-        enum Phase { IDLE, REFRESH, READ_BEFORE_WRITE, RANGE, WRITE, VERIFY };
+        enum Phase { IDLE, REFRESH, READ_BEFORE_WRITE, RANGE, WRITE, VERIFY, ERROR_VERSION, READ_ERRORS };
+        ActiveErrors errors_;
         Phase phase_ = IDLE;
         Property target_ = CO2_TARGET, current_ = CO2_TARGET;
         std::array<uint16_t, COUNT> values_{};
@@ -187,7 +241,14 @@ namespace zehnder_comfoair_q
 
         void fail_reply()
         {
-            if (phase_ == WRITE)
+            if (phase_ == ERROR_VERSION)
+                phase_ = READ_ERRORS;
+            else if (phase_ == READ_ERRORS)
+            {
+                errors_.invalidate();
+                phase_ = IDLE;
+            }
+            else if (phase_ == WRITE)
             {
                 phase_ = VERIFY;
                 status_ = "Verifying";
